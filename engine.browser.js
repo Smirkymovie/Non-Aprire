@@ -526,10 +526,31 @@ t2_entry_observe:{msgs:()=>[
   M(thresholdRepeat()?'Sbatti le palpebre. La maniglia non torna al suo posto. Si abbassa da sola, lentamente. Dall’altra parte qualcuno sta aspettando che tu faccia ciò che hai fatto prima.':'Sbatti le palpebre. Per un istante torna al suo posto. Poi è di nuovo dall’altra parte.','sys',800),
   M('Non toccarla.','them',450),
   M(thresholdRepeat()?'RICORDO: il bagno. Ma non ricordo che la maniglia si sia abbassata. Questa volta non seguire il ricordo.':'Controlla la porta del bagno. Nella mia notte era sicura.','them',650)
-],choices:[
+],choices:()=>thresholdRepeat()?[
+  C('Mi sposto fuori dall’ombra e confronto il movimento della maniglia con il pavimento.','t2_repeat_check',true),
+  C('“È cambiato qualcosa. Rivediamo quello che ricordi.”','t2_repeat_dialog'),
+  D('Ripeto il percorso della volta precedente senza controllare l’ingresso.','Ti volti verso il bagno. La maniglia si abbassa ancora. Il rumore non viene più dall’ingresso, ma dal centro del tuo petto. Quando cerchi di gridare, dall’altra parte della porta qualcuno risponde al posto tuo.')
+]:[
   C('Apro appena la porta del bagno.','t2_bath_open_error',true),
   C('“Sicura in che senso?”','t2_bath_doubt'),
   C('“Sei sicuro?”','t2_bath_doubt')
+]},
+t2_repeat_dialog:{msgs:[
+  M('RICORDO: la porta era chiusa. RICORDO: la maniglia era dalla parte sbagliata.','them'),
+  M('Ma si è abbassata? No. Quello non era successo.','them',700),
+  M('Questa volta non ti chiedo di andare verso il bagno. Prima guarda dove cade l’ombra.','them',650)
+],choices:[
+  C('Controllo l’ombra da lontano.','t2_repeat_check',true),
+  D('Tocco la maniglia prima che si rialzi.','La maniglia si ferma sotto la tua mano. Senti un’altra presa, identica alla tua, dal lato che non puoi vedere. Le due mani girano in direzioni opposte.')
+]},
+t2_repeat_check:{msgs:[
+  M('Ti sposti di lato. La maniglia continua a muoversi, ma l’ombra sul pavimento resta immobile.','sys'),
+  M('Lo stipite non vibra insieme al legno. Hai una prova fisica: qualcuno sta muovendo una porta che qui non dovrebbe aprirsi.','sys',750),
+  M('Il ricordo era giusto soltanto fino a un certo punto.','them',650),
+  M('Adesso controlla il bagno. Senza aprire.','them',550)
+],effect:async()=>{tMut(x=>{x.physicalEvidence=true;x.independent=true;x.sceptic=true})},choices:[
+  C('Controllo sotto la porta del bagno.','t2_bath_check',true),
+  C('Chiedo cosa ricorda del bagno.','t2_bath_doubt')
 ]},
 t2_bath_doubt:{msgs:[
   M('...','them',350),
