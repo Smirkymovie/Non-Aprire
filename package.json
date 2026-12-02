@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/copy-assets.mjs",
     "preview": "vite preview",
-    "audit:story": "node scripts/audit-story.mjs"
+    "audit:story": "node audit-story.mjs",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
