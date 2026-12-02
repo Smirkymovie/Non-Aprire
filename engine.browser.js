@@ -169,7 +169,7 @@ function openMedia(item){
   mediaViewer.classList.remove('hidden')
 }
 function closeMediaViewer(){mediaViewer.classList.add('hidden');mediaAudio.pause();mediaAudio.removeAttribute('src');mediaFull.removeAttribute('src');mediaTitle.textContent='';mediaMeta.textContent=''}
-function renderChoiceDOM(list){choices.replaceChildren();if(!list||S.ending||S.chapterDone)return;for(const c of list){const b=document.createElement('button');b.type='button';b.className='choice '+(c.action?'action':'');b.textContent=c.label;b.addEventListener('click',()=>pick(c),{once:true});choices.appendChild(b)}}
+function renderChoiceDOM(list){choices.replaceChildren();if(!list||S.ending||S.chapterDone)return;for(const c of list){const b=document.createElement('button');b.type='button';b.className='choice '+(c.action?'action':'');b.textContent=c.label;b.addEventListener('click',()=>{if(c.thresholdAudioCount)thresholdListen(c.thresholdAudioCount);pick(c)},{once:true});choices.appendChild(b)}}
 function renderThread(id){const t=S.threads[id];if(!t)return;chat.replaceChildren();for(const m of t.messages)chat.appendChild(messageEl(m));applyThreadIdentity(t);renderChoiceDOM(choiceState[id]||[]);scrollBottom()}
 function openHub(){S.activeThread=null;chatScreen.classList.add('hidden');galleryScreen.classList.add('hidden');mediaViewer.classList.add('hidden');hubScreen.classList.remove('hidden');renderHub();save()}
 function openThread(id){const t=S.threads[id];if(!t)return;S.activeThread=id;t.unread=0;hubScreen.classList.add('hidden');galleryScreen.classList.add('hidden');mediaViewer.classList.add('hidden');chatScreen.classList.remove('hidden');renderThread(id);save();if(id==='unknown'&&!S.storyBegun&&!S.ending&&!S.chapterDone){S.storyBegun=true;save();setTimeout(()=>go('intro'),260)}}
@@ -257,23 +257,44 @@ function thresholdDeathRule(explicit){
 }
 async function die(text,deathRule=null){if(S.ending||S.chapterDone)return;if(/^t2_/.test(String(S.node||'')))saveMeta({lastThresholdDeath:thresholdDeathRule(deathRule)});S.ending=true;S.alive=false;clearChoices('unknown');clearTimeout(deadlineTimer);save();if(S.threads.unknown)openThread('unknown');await add(text,'sys',450,'unknown');const box=document.createElement('div');box.className='deadBattery';box.innerHTML='<div class="deadBatteryRow"><span class="deadBatteryIcon" aria-hidden="true">🪫</span><div><strong>BATTERIA SCARICA</strong><span>0%</span></div></div><p class="deathCountdown">Il loop ricomincia tra <b>15</b> secondi…</p><small>Puoi scorrere la chat e rileggere cosa è successo.</small>';chat.appendChild(box);scrollBottom();let left=15;const n=box.querySelector('b');deathTimer=setInterval(()=>{left--;if(n)n.textContent=Math.max(0,left);if(left<=0){clearInterval(deathTimer);deathTimer=null;resetLoop()}},1000)}
 function defaultThresholdState(){
-  return {trust:0,sceptic:false,caughtSmallError:false,directionClue:false,geometryClue:false,closedAfterOpen:false,marked:false,loopClue:false,anomalyClue:false,noneClue:false,independent:false,leftDoorOpen:false,bathUnlatched:false,opened:0,visualEvidence:false,physicalEvidence:false,audioEvidence:false,recordingHandled:false,recordingSaved:false,recordingDeleted:false,recordingReplayed:false};
+  return {trust:0,sceptic:false,caughtSmallError:false,directionClue:false,geometryClue:false,closedAfterOpen:false,marked:false,loopClue:false,anomalyClue:false,noneClue:false,independent:false,leftDoorOpen:false,bathUnlatched:false,opened:0,visualEvidence:false,physicalEvidence:false,audioEvidence:false,recordingHandled:false,recordingSaved:false,recordingDeleted:false,recordingReplayed:false,thresholdPressure:0,stabilized:false,verificationUsed:false};
 }
 function thresholdState(){if(!S.threshold||typeof S.threshold!=='object')S.threshold=defaultThresholdState();return S.threshold}
 function tMut(fn){const st=thresholdState();if(typeof fn==='function')fn(st);save();return st}
 function isThresholdActive(){return !!(S.chapter2Active&&S.chapterPath==='threshold'&&String(S.node||'').startsWith('t2_'))}
+function thresholdRepeat(){return (META_STATE.thresholdAttempts||0)>0||!!META_STATE.lastThresholdDeath}
+function thresholdPressure(){return Number(thresholdState().thresholdPressure)||0}
+function thresholdKnocks(count){
+  const rate=16000,n=rate*4,b=new Uint8Array(44+n*2),v=new DataView(b.buffer);
+  const tag=(p,t)=>{for(let i=0;i<t.length;i++)b[p+i]=t.charCodeAt(i)};
+  tag(0,'RIFF');v.setUint32(4,36+n*2,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*2,true);
+  const times=count===4?[.18,.85,1.65,2.45]:[.85,1.65,2.45];
+  let seed=12345;
+  for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;let y=0;for(const t of times){const d=i/rate-t;if(d>=0&&d<.35)y+=Math.exp(-d*19)*(.48*Math.sin(2*Math.PI*105*d)+.22*Math.sin(2*Math.PI*237*d)+.18*(seed/2147483648-1)*Math.exp(-d*35));}v.setInt16(44+i*2,Math.max(-32767,Math.min(32767,Math.round(y*29000))),true)}
+  let raw='';for(let i=0;i<b.length;i+=8192)raw+=String.fromCharCode(...b.subarray(i,i+8192));
+  return 'data:audio/wav;base64,'+btoa(raw);
+}
+function thresholdListen(count){try{const audio=new Audio(thresholdKnocks(count));audio.volume=.75;audio.play().catch(()=>{});}catch(_){}}
+function thresholdSaveRecording(){pushAudioMessage('unknown','threshold_four_knocks',{src:thresholdKnocks(4),title:'Quattro colpi',kind:'audio registrato',mediaType:'audio',durationLabel:'00:04'},'me')}
 function thresholdEvidenceCount(){const st=thresholdState();return ['visualEvidence','physicalEvidence','audioEvidence'].filter(k=>st[k]).length}
 function thresholdFinalChoices(){
   const st=thresholdState();
   const corroborated=thresholdEvidenceCount()>=2;
   const out=[];
+  if(thresholdPressure()>=2&&!st.stabilized)return [
+    C('Appoggio il telefono sul pavimento, fuori dall’ombra, e verifico la soglia.','t2_stabilize',true),
+    D('Attraverso mentre il telefono continua a vibrare.','La vibrazione si trasferisce alle assi sotto i tuoi piedi. Il corridoio si piega e il tuo corpo resta incastrato tra due pavimenti.'),
+    C('Seguo ugualmente il Numero Sconosciuto.','t2_end_enter',true)
+  ];
+  if(!corroborated&&!st.verificationUsed)out.push(C('Prima incrocio un’altra prova.','t2_last_verification',true));
   if(st.directionClue&&corroborated)out.push(R('Incrocio le prove e chiudo dal lato da cui si è aperta.','t2_end_closed',x=>{x.finalIntent='closed'},true));
   else out.push(D('La accompagno chiudendola lentamente, senza lasciarla sbattere.','La porta segue la tua mano senza opporre resistenza. A metà corsa senti però una seconda mano accompagnarla dall’altro lato. Quando si chiude, sei tu a trovarti dalla parte che non riconosci.'));
   if((st.loopClue||st.marked)&&corroborated)out.push(R('Le due prove coincidono: attraverso senza richiudere.','t2_end_beyond',x=>{x.finalIntent='beyond'},true));
   else out.push(D('Attraverso mentre la fessura è ancora stretta, così non lascio spazio a nient’altro.','Passi di lato, cercando di occupare quasi tutta la fessura. Per un istante sembra funzionare. Poi senti qualcosa attraversare nello spazio esatto che il tuo corpo non può occupare. Quando ti volti, la porta è già chiusa e tu non sei più solo.'));
   if(st.directionClue&&st.anomalyClue&&corroborated)out.push(R('La apro nel verso opposto e aspetto che sia l’altra cosa ad attraversare.','t2_end_reverse',x=>{x.finalIntent='reverse'},true));
   out.push(R('Seguo il consiglio del Numero Sconosciuto: la apro verso casa.','t2_end_enter',x=>{x.finalIntent='enter'},true));
-  if(st.noneClue)out.push(R('Spengo lo schermo. Non uso nessuna porta.','t2_end_none',x=>{x.finalIntent='none'},true));
+  if(st.noneClue&&corroborated)out.push(R('Spengo lo schermo. Non uso nessuna porta.','t2_end_none',x=>{x.finalIntent='none'},true));
   else out.push(D('Resto immobile e spengo lo schermo per non darle una direzione.','Nel buio non fai un passo. È il corridoio a muoversi. Quando riaccendi lo schermo, sei davanti alla stessa porta, ma sul display l’orologio corre al contrario. Dietro di te qualcuno accende il proprio telefono.'));
   return out;
 }
@@ -316,7 +337,7 @@ function prepareThresholdChapter2({preserveThreads=true,resumeSec=START}={}){
 function restartThresholdLoop(){
   const loops=(S.loops||0)+1;
   S.loops=loops;
-  saveMeta({loops,chapterReached:2,chapterPath:'threshold'});
+  saveMeta({loops,chapterReached:2,chapterPath:'threshold',thresholdAttempts:(META_STATE.thresholdAttempts||0)+1});
   prepareThresholdChapter2({preserveThreads:false});
 }
 function restartChapter1PreserveKnowledge(){
@@ -468,7 +489,8 @@ t2_start:{msgs:()=>[
   M('Poi il Numero Sconosciuto torna online.','sys',900),
   M('Sei ancora lì?','them',500),
   M('Non aprire nessuna porta.','them',650),
-  M('Prima dimmi se l’ingresso è ancora come l’hai lasciato.','them',650)
+  M('Prima dimmi se l’ingresso è ancora come l’hai lasciato.','them',650),
+  ...(thresholdRepeat()?[M('Sai già cosa accadrà: l’ingresso sarà chiuso, la maniglia dalla parte sbagliata. Poi tornerà al suo posto.','sys',850)]:[])
 ],choices:[
   C('“Cosa stai cercando?”','t2_start_what'),
   C('“Perché? È ancora chiusa.”','t2_start_why'),
@@ -497,17 +519,38 @@ t2_start_memory:{msgs:[
 ],effect:async()=>{tMut(x=>{x.sceptic=true})},choices:[
   C('Controllo la porta.','t2_entry_observe',true)
 ]},
-t2_entry_observe:{msgs:[
+t2_entry_observe:{msgs:()=>[
   M('Ti fermi a due passi dalla porta d’ingresso.','sys'),
   M('È ancora chiusa.','sys',550),
   M('Ma la maniglia non è dalla parte in cui la ricordi.','sys',700),
-  M('Sbatti le palpebre. Per un istante torna al suo posto. Poi è di nuovo dall’altra parte.','sys',800),
+  M(thresholdRepeat()?'Sbatti le palpebre. La maniglia non torna al suo posto. Si abbassa da sola, lentamente. Dall’altra parte qualcuno sta aspettando che tu faccia ciò che hai fatto prima.':'Sbatti le palpebre. Per un istante torna al suo posto. Poi è di nuovo dall’altra parte.','sys',800),
   M('Non toccarla.','them',450),
-  M('Controlla la porta del bagno. Nella mia notte era sicura.','them',650)
-],choices:[
+  M(thresholdRepeat()?'RICORDO: il bagno. Ma non ricordo che la maniglia si sia abbassata. Questa volta non seguire il ricordo.':'Controlla la porta del bagno. Nella mia notte era sicura.','them',650)
+],choices:()=>thresholdRepeat()?[
+  C('Mi sposto fuori dall’ombra e confronto il movimento della maniglia con il pavimento.','t2_repeat_check',true),
+  C('“È cambiato qualcosa. Rivediamo quello che ricordi.”','t2_repeat_dialog'),
+  D('Ripeto il percorso della volta precedente senza controllare l’ingresso.','Ti volti verso il bagno. La maniglia si abbassa ancora. Il rumore non viene più dall’ingresso, ma dal centro del tuo petto. Quando cerchi di gridare, dall’altra parte della porta qualcuno risponde al posto tuo.')
+]:[
   C('Apro appena la porta del bagno.','t2_bath_open_error',true),
   C('“Sicura in che senso?”','t2_bath_doubt'),
   C('“Sei sicuro?”','t2_bath_doubt')
+]},
+t2_repeat_dialog:{msgs:[
+  M('RICORDO: la porta era chiusa. RICORDO: la maniglia era dalla parte sbagliata.','them'),
+  M('Ma si è abbassata? No. Quello non era successo.','them',700),
+  M('Questa volta non ti chiedo di andare verso il bagno. Prima guarda dove cade l’ombra.','them',650)
+],choices:[
+  C('Controllo l’ombra da lontano.','t2_repeat_check',true),
+  D('Tocco la maniglia prima che si rialzi.','La maniglia si ferma sotto la tua mano. Senti un’altra presa, identica alla tua, dal lato che non puoi vedere. Le due mani girano in direzioni opposte.')
+]},
+t2_repeat_check:{msgs:[
+  M('Ti sposti di lato. La maniglia continua a muoversi, ma l’ombra sul pavimento resta immobile.','sys'),
+  M('Lo stipite non vibra insieme al legno. Hai una prova fisica: qualcuno sta muovendo una porta che qui non dovrebbe aprirsi.','sys',750),
+  M('Il ricordo era giusto soltanto fino a un certo punto.','them',650),
+  M('Adesso controlla il bagno. Senza aprire.','them',550)
+],effect:async()=>{tMut(x=>{x.physicalEvidence=true;x.independent=true;x.sceptic=true})},choices:[
+  C('Controllo sotto la porta del bagno.','t2_bath_check',true),
+  C('Chiedo cosa ricorda del bagno.','t2_bath_doubt')
 ]},
 t2_bath_doubt:{msgs:[
   M('...','them',350),
@@ -687,7 +730,7 @@ t2_multi:{msgs:[
   C('“Cosa ricordi esattamente?”','t2_deep_dialog'),
   C('Segno le porte senza aprirle.','t2_mark_doors',true),
   C('Apro la porta della cucina per controllare.','t2_kitchen_test',true),
-  ...(!thresholdState().recordingHandled?[C('Registro i colpi prima di scegliere una porta.','t2_audio_record',true)]:[]),
+  ...(!thresholdState().recordingHandled?[{...C('Registro i colpi prima di scegliere una porta.','t2_audio_record',true),thresholdAudioCount:3}]:[]),
   C('Seguo il messaggio della chat glitchata.','t2_follow_anomaly',true)
 ]},
 t2_audio_record:{msgs:[
@@ -698,8 +741,8 @@ t2_audio_record:{msgs:[
   M('Io ne sento solo tre.','them',600),
   M('CREDO che il telefono stia registrando un’altra posizione.','them',650)
 ],effect:async()=>{tMut(x=>{x.recordingHandled=true})},choices:[
-  R('Salvo la registrazione e fotografo le porte.','t2_mark_doors',x=>{x.audioEvidence=true;x.recordingSaved=true;x.independent=true;unlockMedia('breath_20260929',{title:'Quattro colpi',kind:'audio registrato'})},true),
-  R('La riascolto mentre controllo la cucina.','t2_kitchen_test',x=>{x.audioEvidence=true;x.recordingReplayed=true;x.sceptic=true;unlockMedia('breath_20260929',{title:'Quattro colpi',kind:'audio registrato'})},true),
+  R('Salvo la registrazione e fotografo le porte.','t2_mark_doors',x=>{x.audioEvidence=true;x.recordingSaved=true;x.independent=true;thresholdSaveRecording()},true),
+  {...R('La riascolto mentre controllo la cucina.','t2_kitchen_test',x=>{x.audioEvidence=true;x.recordingReplayed=true;x.sceptic=true;thresholdSaveRecording()},true),thresholdAudioCount:4},
   R('La elimino: potrebbe attirare i colpi.','t2_orientation_test',x=>{x.recordingDeleted=true;x.trust-=1},true)
 ]},
 t2_deep_dialog:{msgs:[
@@ -822,6 +865,11 @@ t2_orientation_test:{msgs:()=>{
   M('CREDO: se si apre verso casa, devi attraversarla prima che si apra del tutto.','them',750),
   M(thresholdEvidenceCount()>=2?'Due prove indipendenti coincidono sul verso della soglia.':'Hai una sola prova, o nessuna: agire adesso significa fidarti di un’ipotesi.','sys',650));
   return out;
+},effect:async()=>{
+  const st=thresholdState();
+  const pressure=(st.opened>0?1:0)+(st.opened>1?1:0)+(st.recordingSaved||st.recordingReplayed?1:0)+(st.recordingDeleted?1:0)+(thresholdRepeat()?1:0);
+  tMut(x=>{x.thresholdPressure=Math.max(thresholdPressure(),pressure)});
+  if(thresholdPressure()>=2)await add('Il telefono vibra anche da spento. L’ombra della soglia pulsa allo stesso ritmo. Se lo porti oltre, le due case si muoveranno insieme. Prima separa il telefono dall’ombra.','sys',750,'unknown');
 },choices:[
   C('“RICORDO o CREDO?”','t2_final_question'),
   C('“Perché dovrei attraversarla?”','t2_final_explain'),
@@ -870,6 +918,37 @@ t2_final_inspect:{msgs:()=>[
     tMut(x=>{x.noneClue=true});
   }
 },choices:()=>thresholdFinalChoices()},
+t2_last_verification:{msgs:[
+  M('La fessura è ancora larga un dito. Non hai molto tempo.','sys'),
+  M('Non basta che io ricordi una cosa. Serve un’altra prova indipendente.','them',650),
+  M('La fotografia, il suono e il telaio non appartengono più necessariamente alla stessa casa.','sys',750)
+],choices:[
+  R('Confronto la foto con il telaio, senza toccarlo.','t2_verified_photo',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.marked=true;x.noneClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+1},true),
+  {...R('Riascolto i colpi e confronto il suono con la fessura.','t2_verified_audio',x=>{x.verificationUsed=true;x.audioEvidence=true;x.physicalEvidence=true;x.directionClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+2},true),thresholdAudioCount:4},
+  R('Spingo solo il telefono oltre l’ombra, restando dalla mia parte.','t2_verified_phone',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.loopClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+3},true),
+  D('Mi fido del ricordo e attraverso senza verificare.','Il corridoio risponde con due serie di passi. Una è la tua. L’altra comincia nel punto in cui il tuo corpo smette di esistere.')
+]},
+t2_verified_photo:{msgs:[
+  M('Scatti una foto del telaio e la confronti con il muro. Sullo schermo compaiono cinque porte. Dal vivo ne conti quattro.','sys'),
+  M('Quella quinta non ha profondità: il muro e l’ombra lo confermano.','sys',750),
+  M('Nella galleria la miniatura cambia mentre la guardi.','sys',650),
+  M('Non tutte le porte sono passaggi. Ora lo sai senza fidarti di me.','them',650)
+],choices:()=>thresholdFinalChoices()},
+t2_verified_audio:{msgs:[
+  M('Riproduci i quattro colpi. I primi tre sembrano arrivare dalla fessura. Il quarto risuona dietro di te.','sys'),
+  M('Il telaio vibra dal lato del corridoio. Suono e materia indicano lo stesso verso.','sys',700),
+  M('Il file continua a riprodursi anche dopo che hai premuto pausa. L’ombra vibra insieme al telefono. Devi separarli prima di attraversare.','sys',750)
+],choices:()=>thresholdFinalChoices()},
+t2_verified_phone:{msgs:[
+  M('Il telefono scompare dietro l’ombra. Lo riprendi senza attraversarla.','sys'),
+  M('È sbloccato. Nel vetro compare il corridoio opposto, mentre il bordo del telaio resta davanti a te.','sys',750),
+  M('La geometria e il riflesso coincidono. Ma sul display compare un’impronta che non è tua. L’ombra si allunga verso il telefono: tienilo fuori dalla sua portata.','sys',700)
+],choices:()=>thresholdFinalChoices()},
+t2_stabilize:{msgs:[
+  M('Appoggi il telefono fuori dall’ombra. La vibrazione rallenta.','sys'),
+  M('Quando lo schermo si spegne, il bordo della porta torna immobile.','sys',700),
+  M('Adesso le prove sono di nuovo leggibili. Non toccare la soglia con il corpo.','them',650)
+],effect:async()=>{tMut(x=>{x.stabilized=true;x.thresholdPressure=0})},choices:()=>thresholdFinalChoices()},
 t2_end_closed:{msgs:[
   M('Aspetti che la porta tenti di aprirsi verso di te.','sys'),
   M('Quando il legno cede, non tocchi la maniglia: spingi il pannello nel verso opposto.','sys',700),
