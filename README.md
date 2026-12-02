@@ -19,7 +19,7 @@ I file pronti da pubblicare vengono creati nella cartella `dist/`.
 
 ## GitHub Pages
 
-Il sito pubblico usa GitHub Pages dalla radice di `main`. I file `index.html` ed `engine.browser.js` sono generati dai sorgenti React/TypeScript per funzionare direttamente nel browser, anche senza compilazione sul server. Dopo modifiche a `App.tsx` o `engine.ts`, eseguire `npm run build:pages` e includere i due file generati nel commit. La UI pubblica mantiene gli stessi elementi statici e lo stesso motore; la build Vite e lo sviluppo locale continuano a usare React.
+Il sito pubblico usa GitHub Pages dalla radice di `main`. I file `index.html` e `avvio.html` sono copie della stessa versione autonoma, con il motore JavaScript integrato, generata dai sorgenti React/TypeScript. Il file `engine.browser.js` è conservato come output separato. Dopo modifiche a `App.tsx` o `engine.ts`, eseguire `npm run build:pages` e includere i tre file generati nel commit. La UI pubblica mantiene gli stessi elementi statici e lo stesso motore; la build Vite e lo sviluppo locale continuano a usare React.
 
 La configurazione Vite usa `base: './'` per una pubblicazione alternativa della cartella `dist/`.
 

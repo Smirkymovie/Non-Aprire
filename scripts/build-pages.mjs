@@ -18,10 +18,11 @@ const html = template.replace('<div id="root"></div>', '<div id="root">\n      <
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
 const required = [...engine.matchAll(/\$\('#([A-Za-z][\w-]*)'\)/g)].map(m => m[1]);
 if (new Set(ids).size !== ids.length || required.some(id => !ids.includes(id))) throw new Error('Missing or duplicated UI ids');
-write('index.html', html);
 write('engine.browser.js', browser);
 // Rebuild the standalone recovery entry using the same game code.
 const recoveryTemplate = read('scripts/recovery-bootstrap.html');
 if (/<\/script/i.test(browser)) throw new Error('Unsafe inline script');
-write('avvio.html', html.replace('./style.css','./style.css?v=ui38-recovery').replace('<script type="module" src="./engine.browser.js"></script>', () => recoveryTemplate.replace('/* ENGINE_BROWSER */', () => browser)));
+const standalone = html.replace('./style.css','./style.css?v=ui38-recovery').replace('<script type="module" src="./engine.browser.js"></script>', () => recoveryTemplate.replace('/* ENGINE_BROWSER */', () => browser));
+write('index.html', standalone);
+write('avvio.html', standalone);
 console.log('Pages build generated with ' + ids.length + ' unique UI ids.');

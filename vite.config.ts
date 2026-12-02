@@ -10,7 +10,8 @@ export default defineConfig({
         handler(html) {
           return html
             .replace(/<!-- pages-ui:start -->[\s\S]*?<!-- pages-ui:end -->/, '')
-            .replace('src="./engine.browser.js"', 'src="./main.tsx"');
+            .replace(/(<\/div>\s*)<script>[\s\S]*?<\/body>/, '$1<script type="module" src="./main.tsx"></script>\n  </body>')
+            .replace('./style.css?v=ui38-recovery', './style.css');
         }
       }
     },
