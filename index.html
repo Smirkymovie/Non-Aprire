@@ -403,7 +403,7 @@ function thresholdDeathRule(explicit){
   if(/^t2_/.test(n))return 'hai attraversato o toccato senza due prove concordanti';
   return null;
 }
-async function die(text,deathRule=null){if(S.ending||S.chapterDone)return;if(/^t2_/.test(String(S.node||'')))saveMeta({lastThresholdDeath:thresholdDeathRule(deathRule)});S.ending=true;S.alive=false;clearChoices('unknown');clearTimeout(deadlineTimer);save();if(S.threads.unknown)openThread('unknown');await add(text,'sys',450,'unknown');const box=document.createElement('div');box.className='deadBattery';box.innerHTML='<div class="deadBatteryRow"><span class="deadBatteryIcon" aria-hidden="true">🪫</span><div><strong>BATTERIA SCARICA</strong><span>0%</span></div></div><p class="deathCountdown">Il loop ricomincia tra <b>15</b> secondi…</p><small>Puoi scorrere la chat e rileggere cosa è successo.</small>';chat.appendChild(box);scrollBottom();let left=15;const n=box.querySelector('b');deathTimer=setInterval(()=>{left--;if(n)n.textContent=Math.max(0,left);if(left<=0){clearInterval(deathTimer);deathTimer=null;resetLoop()}},1000)}
+async function die(text,deathRule=null){if(S.ending||S.chapterDone)return;if(isAlternatePath(S.chapterPath)&&String(S.node||'').startsWith('t2_alt_')){const p=S.chapterPath;saveMeta({altDeaths:{...(META_STATE.altDeaths||{}),[p]:deathRule||'hai accettato un segnale senza verificarlo'}})}else if(/^t2_/.test(String(S.node||'')))saveMeta({lastThresholdDeath:thresholdDeathRule(deathRule)});S.ending=true;S.alive=false;clearChoices('unknown');clearTimeout(deadlineTimer);save();if(S.threads.unknown)openThread('unknown');await add(text,'sys',450,'unknown');const box=document.createElement('div');box.className='deadBattery';box.innerHTML='<div class="deadBatteryRow"><span class="deadBatteryIcon" aria-hidden="true">🪫</span><div><strong>BATTERIA SCARICA</strong><span>0%</span></div></div><p class="deathCountdown">Il loop ricomincia tra <b>15</b> secondi…</p><small>Puoi scorrere la chat e rileggere cosa è successo.</small>';chat.appendChild(box);scrollBottom();let left=15;const n=box.querySelector('b');deathTimer=setInterval(()=>{left--;if(n)n.textContent=Math.max(0,left);if(left<=0){clearInterval(deathTimer);deathTimer=null;resetLoop()}},1000)}
 function defaultThresholdState(){
   return {trust:0,sceptic:false,caughtSmallError:false,directionClue:false,geometryClue:false,closedAfterOpen:false,marked:false,loopClue:false,anomalyClue:false,noneClue:false,independent:false,leftDoorOpen:false,bathUnlatched:false,opened:0,visualEvidence:false,physicalEvidence:false,audioEvidence:false,recordingHandled:false,recordingSaved:false,recordingDeleted:false,recordingReplayed:false,thresholdPressure:0,stabilized:false,verificationUsed:false};
 }
@@ -497,11 +497,13 @@ function restartChapter1PreserveKnowledge(){
   location.reload();
 }
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
-async function playThresholdTransition(){
+async function playThresholdTransition(path='threshold'){
   if(!chapterTransition||chapterTransition.dataset.running==='1')return;
   chapterTransition.dataset.running='1';
   S.chapterReached=2;
-  S.chapterPath='threshold';
+  S.chapterPath=path;
+  const title=chapterTransition.querySelector('.thresholdTitle strong');
+  if(title)title.textContent=path==='threshold'?'LA SOGLIA':ALT_ROUTES[path].title;
   save();
   menuPanel?.classList.add('hidden');
   confirmPanel?.classList.add('hidden');
@@ -525,7 +527,8 @@ async function playThresholdTransition(){
   chapterTransition.dataset.running='0';
   if(thresholdAudio){try{thresholdAudio.pause();thresholdAudio.currentTime=0}catch(_){}}
   const resumeSec=Number.isFinite(S.chapterPauseSec)?S.chapterPauseSec:START;
-  prepareThresholdChapter2({preserveThreads:true,resumeSec});
+  if(path==='threshold')prepareThresholdChapter2({preserveThreads:true,resumeSec});
+  else prepareAlternateChapter2(path,{preserveThreads:true,resumeSec});
 }
 function continueDoorChapter2(){
   if(S.node!=='entry_close')return;
@@ -535,9 +538,10 @@ async function chapterEnd(){
   if(S.chapterDone||S.ending)return;
   const endingNode=S.node;
   const isDoorEnding=endingNode==='entry_close';
+  const nextPath=CHAPTER_ONE_PATHS[endingNode];
   S.chapterDone=true;
   S.chapterPauseSec=gameSec();
-  if(isDoorEnding){S.chapterReached=2;S.chapterPath='threshold';saveMeta({chapterReached:2,chapterPath:'threshold'})}
+  if(nextPath){S.chapterReached=2;S.chapterPath=nextPath;saveMeta({chapterReached:2,chapterPath:nextPath})}
   clearChoices('unknown');
   stopTimers();
   save();
@@ -547,15 +551,15 @@ async function chapterEnd(){
   box.className='chapterEnd';
   box.innerHTML=isDoorEnding
     ?'<strong>CAPITOLO 1 COMPLETATO</strong><p>Per questa notte, non puoi andare oltre.</p><small>Il prossimo arco è pronto.</small>'
-    :'<strong>CAPITOLO 1 COMPLETATO</strong><p>Hai raggiunto la fine del contenuto disponibile.</p><small>Il Capitolo 2 di questo percorso è ancora in sviluppo.</small>';
+    :'<strong>CAPITOLO 1 COMPLETATO</strong><p>Hai raggiunto la fine di questo percorso.</p><small>Il prossimo arco è pronto.</small>';
   chat.appendChild(box);
   scrollBottom();
-  if(isDoorEnding){
+  if(nextPath){
     const next=document.createElement('button');
     next.type='button';
     next.className='choice chapterContinue';
     next.textContent='CONTINUA — CAPITOLO 2';
-    next.addEventListener('click',continueDoorChapter2,{once:true});
+    next.addEventListener('click',isDoorEnding?continueDoorChapter2:()=>playThresholdTransition(nextPath),{once:true});
     choices.appendChild(next);
   }
   const b=document.createElement('button');
@@ -566,6 +570,7 @@ async function chapterEnd(){
   choices.appendChild(b)
 }
 function resetLoop(){
+  if(isAlternatePath(S.chapterPath)&&String(S.node||'').startsWith('t2_alt_'))return restartAlternateLoop(S.chapterPath);
   if(isThresholdActive()||S.chapterPath==='threshold'&&S.chapterReached>=2&&String(S.node||'').startsWith('t2_'))return restartThresholdLoop();
   stopTimers();
   const loops=(S.loops||0)+1;S.loops=loops;saveMeta({loops,chapterReached:1,chapterPath:null});
@@ -1159,8 +1164,132 @@ t2_end_none:{msgs:[
 ],chapter2End:{id:'none',title:'NESSUNA PORTA',note:'Hai smesso di giocare secondo le regole della soglia. Per questa volta, ha funzionato.'}}
 };
 async function deliverFirstMessage(){if(!S.started||S.firstMessageSent||S.ending||S.chapterDone)return;S.firstMessageSent=true;const t=makeThread('unknown');try{if(navigator.vibrate)navigator.vibrate([70,45,70])}catch(_){}const m={text:'NON APRIRE.',who:'them',at:gameSec()};t.messages.push(m);t.lastAt=m.at;t.unread=(t.unread||0)+1;renderHub();save()}
+
+/* CAPITOLO II — QUATTRO ARCHI ALTERNATIVI */
+const CHAPTER_ONE_PATHS={entry_close:'threshold',listen_close:'imitation',room_close:'time',wall_close:'communication',mirror_close:'reflection'};
+const ALT_ROUTES={
+imitation:{
+ title:'L’IMITAZIONE', opener:'Il corridoio è ancora buio. La registrazione è terminata, ma dal telefono continua a uscire il tuo respiro.', warning:'Non parlare. Se sente come respiri, può imparare anche il resto.',
+ repeat:'Questa volta il respiro precede il tuo, invece di seguirlo. Trattenere il fiato non basta più.',
+ first:'Appoggio il telefono sul pavimento e ascolto in silenzio.', firstBad:'Chiedo ad alta voce chi c’è.', firstDeath:'La tua domanda viene ripetuta con la stessa voce, ma termina prima che tu finisca di pronunciarla. Qualcosa ti risponde da dentro la bocca.',
+ observation:'Sul display l’onda sonora procede anche mentre il microfono è coperto. Il secondo respiro viene dal file, non dalla stanza.',
+ clue:'Confronto la registrazione negativa con il suono dal vivo.', cue:'L’audio salvato porta la durata -00:03. La respirazione dal vivo si interrompe dopo tre intervalli; il file ne conserva un quarto.',
+ falseAdvice:'Ripeti il tuo nome, piano. Dovrebbe smettere.', distrust:'Non gli do una voce da imitare; chiedo una verifica.', falseChoice:'Pronuncio il mio nome lentamente.', falseResult:'Il corridoio ripete il nome con una cadenza che non riconosci. Il telefono comincia a vibrare a ogni sillaba.',
+ second:'Conto i passi senza muovermi e confronto il rumore con l’audio.', secondResult:'Due passi reali fanno scricchiolare le assi. Gli altri sono identici al rumore registrato e non muovono il pavimento.',
+ secondBad:'Seguo la voce che mi chiama dal buio.', secondDeath:'La voce si sposta dietro di te senza attraversare il corridoio. Il tuo passo successivo cade nel vuoto.',
+ third:'Silenzio la riproduzione e verifico che il pavimento resti fermo.', thirdResult:'La voce si interrompe, ma un’asse si piega ancora. Hai separato la copia sonora da ciò che si muove davvero.',
+ thirdBad:'Rimetto in riproduzione il respiro a volume massimo.', thirdDeath:'Il suono assume la cadenza del tuo cuore. Quando interrompi il file, anche il battito si interrompe.',
+ finale:'Dal buio arriva la tua voce: «Sono io. Aprimi.» Il Numero Sconosciuto non scrive più. Il respiro ora ha il ritmo di una persona che non sei tu.',
+ safe:'Non rispondo. Interrompo la riproduzione e mi allontano dalle assi che si muovono.', goodTitle:'SENZA VOCE', good:'Il corridoio rimane in silenzio. Sul telefono compare un messaggio senza audio. Per la prima volta la copia non sa come risponderti.',
+ risky:'Rispondo alla voce e le chiedo di andare via.', badTitle:'LA VOCE RUBATA', bad:'Il corridoio si svuota. Il telefono registra una frase che non hai detto, con la tua voce. Qualcosa ha imparato a parlare al posto tuo.',
+ death:'Rispondi al respiro senza confrontare le prove. L’ultima inspirazione viene dal telefono; la successiva non arriva.'
+},
+time:{
+ title:'IL TEMPO',opener:'La porta della camera è chiusa. Sul tuo telefono la fotografia mostra ancora la persona seduta sul letto. Un messaggio compare prima della vibrazione.',warning:'Non entrare. Guarda prima l’ordine dei messaggi, non l’orario.',
+ repeat:'Il messaggio che ricordavi come successivo è già comparso. Il letto è vuoto nella fotografia, ma non nella stanza.',
+ first:'Confronto la foto salvata con quello che vedo dalla soglia.',firstBad:'Entro per prendere il secondo telefono.',firstDeath:'Lo schermo dell’altro telefono mostra la tua mano già sul vetro. Quando la tocchi, il tuo polso rimane immobile mentre il resto del corpo avanza.',
+ observation:'La foto mostra la stanza con una luce che non hai ancora acceso. Sul secondo schermo compare un messaggio non arrivato sul tuo.',
+ clue:'Segno l’ordine di foto, vibrazione e messaggio.',cue:'La vibrazione avviene dopo il testo; la foto anticipa la luce. Due eventi concordano sullo stesso anticipo.',
+ falseAdvice:'Aspetta che gli orologi mostrino la stessa ora, poi entra.',distrust:'Gli orologi possono mentire. Verifico una sequenza di eventi.',falseChoice:'Aspetto che gli orologi coincidano.',falseResult:'Per un secondo entrambi segnano 00:01. La fotografia cambia: adesso sei già dentro la stanza.',
+ second:'Spengo lo schermo per un istante e osservo la luce dalla soglia.',secondResult:'La luce si spegne solo dopo che il telefono ne ha mostrato il buio. L’ordine degli eventi è invertito, non soltanto l’orologio.',
+ secondBad:'Corro in camera prima che arrivi il messaggio successivo.',secondDeath:'Il messaggio arriva quando sei già dentro. La porta si chiude sul tuo movimento, ripetendolo all’infinito.',
+ third:'Attendo fuori dalla soglia finché foto e luce tornano nello stesso ordine.',thirdResult:'La foto non anticipa più la luce. Il secondo telefono resta acceso ma non mostra la tua prossima scelta.',
+ thirdBad:'Imposto manualmente l’orario del secondo telefono.',thirdDeath:'Le cifre arretrano. Sul letto la persona della foto si volta, mentre il tuo orologio torna all’istante in cui l’hai fotografata.',
+ finale:'Il secondo telefono mostra due versioni dello stesso messaggio: una già letta, una ancora da ricevere. La porta si apre di pochi centimetri.',
+ safe:'Resto fuori, ignoro l’orario e seguo solo l’ordine verificato degli eventi.',goodTitle:'IL PRESENTE',good:'La foto e la stanza tornano a coincidere. Il messaggio successivo arriva soltanto dopo la vibrazione.',
+ risky:'Leggo il messaggio futuro e agisco prima che arrivi.',badTitle:'UN SECONDO PRIMA',bad:'Sopravvivi, ma la chat contiene una risposta scritta da te che non ricordi. Da ora il telefono sembra precedere ogni tua scelta.',
+ death:'Entri quando la foto e la stanza non concordano. Il letto torna vuoto; la fotografia conserva la tua sagoma seduta.'
+},
+communication:{
+ title:'IL SEGNALE',opener:'La crepa è ferma. Dal telefono arrivano quattro colpi, ma il muro risponde una sola volta. La chiamata dal tuo numero torna sul display.',warning:'Non rispondere alla chiamata. Prima distingui quello che viene dal muro da quello che esce dal telefono.',
+ repeat:'Il quarto colpo arriva prima dei primi tre. La chiamata compare senza che il telefono squilli.',
+ first:'Appoggio il telefono lontano dalla parete e ascolto.',firstBad:'Rispondo alla chiamata dal mio numero.',firstDeath:'La chiamata si connette senza audio. La crepa si apre in corrispondenza del microfono e il tuo nome sparisce dalla schermata.',
+ observation:'Tre colpi fanno vibrare l’intonaco. Il quarto arriva dall’altoparlante. Sul muro non si muove nulla.',
+ clue:'Registro e confronto i colpi con la vibrazione del muro.',cue:'La registrazione ha quattro colpi, ma solo tre fanno cadere polvere. Il quarto non proviene da questa parete.',
+ falseAdvice:'Rispondi con quattro colpi. È l’unico modo per chiudere la conversazione.',distrust:'Prima controllo chi ha iniziato lo scambio.',falseChoice:'Busso quattro volte senza verificare.',falseResult:'La risposta arriva dal soffitto. Sul display compare una chiamata in uscita che non hai avviato.',
+ second:'Smetto di bussare e controllo se la chiamata continua comunque.',secondResult:'La chiamata prosegue anche con il microfono disattivato. I colpi non dipendono dalla tua voce: qualcuno sta usando un altro canale.',
+ secondBad:'Avvicino l’orecchio alla crepa per sentire chi risponde.',secondDeath:'Dalla fessura esce il suono del tuo telefono che cade. Un attimo dopo senti il pavimento allontanarsi sotto i piedi.',
+ third:'Isolo il suono del telefono e conto solo le vibrazioni dell’intonaco.',thirdResult:'Il muro tace dopo il terzo colpo. Il quarto è ancora nel file. Hai trovato quale parte dello scambio interrompere.',
+ thirdBad:'Collego il telefono alla parete e rispondo al quarto colpo.',thirdDeath:'La vibrazione attraversa il vetro e le tue dita. La chiamata continua mentre la parete ti stringe la mano.',
+ finale:'Tre colpi dal muro. Il telefono attende il quarto. Sul display il Numero Sconosciuto scrive: «Ora rispondi.»',
+ safe:'Non completo la sequenza. Chiudo la chiamata e mi allontano senza bussare.',goodTitle:'SEGNALE INTERROTTO',good:'La crepa si richiude. Il quarto colpo resta nel file, senza alcuna risposta dalla stanza.',
+ risky:'Rispondo con il quarto colpo e tengo aperta la chiamata.',badTitle:'LINEA APERTA',bad:'Il muro torna integro. La chiamata rimane attiva anche a schermo spento. Qualcuno ha conservato il tuo numero.',
+ death:'Il quarto colpo viene da dentro la tua mano. Sul display il nome del chiamante diventa il tuo.'
+},
+reflection:{
+ title:'IL RIFLESSO',opener:'La fotografia dello specchio è ancora capovolta. Nel bagno la seconda scritta è scomparsa, ma le tacche sul bordo aumentano.',warning:'Non guardare il centro. Confronta solo il bordo dello specchio e la foto.',
+ repeat:'Questa volta la foto non è capovolta. È il bordo dello specchio a mostrare le tacche nell’ordine inverso.',
+ first:'Resto fuori dall’asse dello specchio e fotografo il bordo.',firstBad:'Guardo direttamente il mio riflesso.',firstDeath:'Il tuo riflesso sorride senza muovere le tue labbra. Quando distogli lo sguardo, il bagno non è più dalla parte in cui sei entrato.',
+ observation:'Nella foto una tacca è già presente, ma sul vetro compare soltanto dopo. La notifica fotografata non è ancora arrivata.',
+ clue:'Confronto la foto capovolta con le tacche reali.',cue:'Le tacche della foto sono invertite, tranne l’ultima. Quella tacca non segue le regole del riflesso.',
+ falseAdvice:'Tocca l’ultima tacca, è quella che hai lasciato tu.',distrust:'Non tocco il vetro. Verifico prima se la tacca cambia anche nella foto.',falseChoice:'Tocco il bordo in corrispondenza dell’ultima tacca.',falseResult:'Senti un bruciore al polso. Nella fotografia, una mano si appoggia al vetro dall’altra parte.',
+ second:'Sposto il telefono di lato e confronto il bordo con la piastrella.',secondResult:'La tacca si sposta nella foto, ma non rispetto alla piastrella. Il vetro mostra un punto che non appartiene al tuo bagno.',
+ secondBad:'Metto il viso davanti allo specchio per confrontare le immagini.',secondDeath:'La tua immagine rimane ferma quando ti sposti. Poi allunga una mano fuori dal punto in cui dovrebbe esserci il vetro.',
+ third:'Copro il centro dello specchio senza toccare il vetro e verifico il bordo.',thirdResult:'La notifica arriva soltanto quando il centro non è più visibile. Il bordo rimane immobile: il varco dipende da ciò che riconosce un volto.',
+ thirdBad:'Tolgo la copertura e faccio una foto al mio viso.',thirdDeath:'Nella foto hai gli occhi chiusi. Nel vetro li hai aperti. Il telefono non riesce più a decidere quale immagine salvare.',
+ finale:'Sul bordo compare la frase «NON SEI L’ULTIMA». Nella galleria c’è una foto in cui lo specchio è vuoto. Nella stanza qualcuno respira.',
+ safe:'Non cerco il mio volto. Lascio il centro coperto e esco seguendo la parete reale.',goodTitle:'FUORI DAL VETRO',good:'Lo specchio torna opaco. La fotografia rimane nella galleria, ma non contiene più la notifica che ti anticipava.',
+ risky:'Scopro lo specchio per verificare se il riflesso è tornato normale.',badTitle:'DALL’ALTRA PARTE',bad:'Esci dal bagno. Sul telefono compare una foto scattata da dietro il vetro. Nella foto sei tu a guardare verso l’esterno.',
+ death:'Cerchi di distinguere le due immagini senza prove. Il riflesso esce dal campo della fotografia; tu rimani dentro.'
+}
+};
+function isAlternatePath(path){return Object.prototype.hasOwnProperty.call(ALT_ROUTES,path)}
+function altState(){if(!S.alt)S.alt={proofs:[],pressure:0};return S.alt}
+function altRepeat(path){return ((META_STATE.altAttempts||{})[path]||0)>0}
+function altMut(fn){fn(altState());save()}
+function altProof(id){altMut(x=>{if(!x.proofs.includes(id))x.proofs.push(id)})}
+function altNode(path,id){return 't2_alt_'+path+'_'+id}
+function prepareAlternateChapter2(path,{preserveThreads=true,resumeSec=START}={}){
+  if(!isAlternatePath(path))return;
+  stopTimers();const loops=S.loops||0, previousThreads=preserveThreads?S.threads:{};
+  const safeResume=Math.max(START,Math.min(END,Number.isFinite(resumeSec)?resumeSec:START));
+  S={started:true,alive:true,ending:false,chapterDone:false,chapterReached:2,chapterPath:path,chapter2Active:true,chapter2Ending:null,chapterPauseSec:null,startAt:Date.now()-((safeResume-START)*1000),node:altNode(path,'start'),history:[],loops,threads:previousThreads||{},activeThread:null,storyBegun:true,firstMessageSent:true,threshold:null,alt:{proofs:[],pressure:0}};
+  for(const k of Object.keys(choiceState))delete choiceState[k];
+  $('#overlay').classList.add('hidden');chat.replaceChildren();choices.replaceChildren();
+  chatScreen.classList.add('hidden');galleryScreen.classList.add('hidden');hubScreen.classList.remove('hidden');
+  renderHub();startClock();save();saveMeta({chapterReached:2,chapterPath:path});
+  setTimeout(()=>go(altNode(path,'start')),650);
+}
+function restartAlternateLoop(path){
+  const loops=(S.loops||0)+1;S.loops=loops;
+  saveMeta({loops,chapterReached:2,chapterPath:path,altAttempts:{...(META_STATE.altAttempts||{}),[path]:((META_STATE.altAttempts||{})[path]||0)+1}});
+  prepareAlternateChapter2(path,{preserveThreads:false});
+}
+async function finishAlternate(path,kind){
+  if(S.chapterDone||S.ending)return;
+  const r=ALT_ROUTES[path],id=path+'_'+kind;
+  S.chapterDone=true;S.chapter2Active=false;S.chapter2Ending=id;clearChoices('unknown');stopTimers();save();
+  saveMeta({chapterReached:2,chapterPath:path,lastAlternateEnding:id,alternateEndings:{...(META_STATE.alternateEndings||{}),[path]:id}});
+  if(S.threads.unknown)openThread('unknown');
+  const box=document.createElement('div');box.className='chapterEnd chapterTwoEnd';
+  box.innerHTML='<strong>CAPITOLO 2 COMPLETATO</strong><p></p><small></small>';
+  box.querySelector('p').textContent=kind==='good'?r.goodTitle:r.badTitle;
+  box.querySelector('small').textContent='Questo esito sarà conservato per il Capitolo 3.';
+  chat.appendChild(box);scrollBottom();
+  const again=document.createElement('button');again.type='button';again.className='choice chapterContinue';again.textContent='RIGIOCA — '+r.title;
+  again.addEventListener('click',()=>restartAlternateLoop(path),{once:true});choices.appendChild(again);
+}
+for(const [path,r] of Object.entries(ALT_ROUTES)){
+  const id=k=>altNode(path,k), c=(label,k,action=true)=>C(label,id(k),action);
+  const wrong=(label,death,rule)=>D(label,death,true,rule);
+  const finish=(kind)=>({label:kind==='good'?r.safe:r.risky,action:true,run:async()=>{await add(kind==='good'?r.good:r.bad,'sys',800,'unknown');return finishAlternate(path,kind)}});
+  Object.assign(NODES,{
+    [id('start')]:{msgs:()=>[M(r.opener),...(altRepeat(path)?[M(r.repeat),...(META_STATE.altDeaths?.[path]?[M('RICORDO: '+META_STATE.altDeaths[path]+'.')]:[])]:[]),M(r.warning,'them',650)],choices:()=>altRepeat(path)?[c('Mi fermo: il ricordo non coincide. Verifico da una posizione sicura.','repeat'),wrong(r.firstBad,r.firstDeath,'hai ripetuto il gesto pericoloso senza verificare')]:[c(r.first,'observe'),wrong(r.firstBad,r.firstDeath,'hai ignorato il primo avvertimento')]},
+    [id('repeat')]:{msgs:[M('Non è la stessa notte. Il segnale è cambiato prima che tu facessi qualcosa.','sys'),M(r.observation,'sys',750),M('Non fidarti soltanto di quello che ricordi.','them')],choices:[c(r.clue,'proof'),wrong(r.secondBad,r.secondDeath,'hai seguito il segnale del loop precedente')]},
+    [id('observe')]:{msgs:[M(r.observation,'sys',750)],choices:[c(r.clue,'proof'),c('Chiedo al Numero Sconosciuto cosa significa.','advice',false)]},
+    [id('proof')]:{msgs:[M(r.cue,'sys',750),M('Aspetta. Non ricordavo questo dettaglio.','them',650)],effect:async()=>{altProof('first');if(path==='communication')thresholdSaveRecording()},choices:[c(r.second,'test'),c('Chiedo al Numero Sconosciuto cosa fare.','advice',false)]},
+    [id('advice')]:{msgs:[M(r.falseAdvice,'them',750)],choices:[c(r.distrust,'verify'),c(r.falseChoice,'contamination')]},
+    [id('verify')]:{msgs:[M('Per qualche secondo il Numero Sconosciuto non risponde.','sys'),M('Hai ragione. Non posso vedere quello che vedi tu.','them',650),M(r.cue,'sys',750)],effect:async()=>altProof('first'),choices:[c(r.second,'test'),wrong(r.secondBad,r.secondDeath,'hai seguito un segnale non verificato')]},
+    [id('contamination')]:{msgs:[M(r.falseResult,'sys',750),M('Non era quello che intendevo. Fermati.','them')],effect:async()=>altMut(x=>{x.pressure++}),choices:[c(r.distrust,'verify'),wrong(r.secondBad,r.secondDeath,'hai ignorato una contaminazione')]},
+    [id('test')]:{msgs:[M(r.secondResult,'sys',750)],effect:async()=>altProof('second'),choices:[c(r.third,'confirm'),c('Ho abbastanza indizi. Vado avanti.','final')]},
+    [id('confirm')]:{msgs:[M(r.thirdResult,'sys',750),M('Questa volta non dare per scontato niente.','them')],effect:async()=>{altProof('third');altMut(x=>{x.pressure=0})},choices:[c('Mi preparo alla scelta definitiva.','final'),wrong(r.thirdBad,r.thirdDeath,'hai compromesso una prova verificata')]},
+    [id('final')]:{msgs:()=>[M(r.finale,'sys',850),...(altState().pressure?[M('Il segnale contaminato non è ancora stabile.','sys')]:[])],choices:()=>{const st=altState(),out=[];if(st.proofs.length>=2&&st.pressure===0)out.push(finish('good'));else out.push(wrong(r.safe,r.death,'hai agito senza due prove concordanti o con una contaminazione attiva'));if(!st.proofs.includes('third'))out.push(c(r.third,'confirm'));out.push(finish('bad'));return out}}
+  });
+}
+
 async function start(){
   if(S.started)return;
+  if((META_STATE.chapterReached||1)>=2&&isAlternatePath(META_STATE.chapterPath)){prepareAlternateChapter2(META_STATE.chapterPath,{preserveThreads:false});return;}
   if((META_STATE.chapterReached||1)>=2&&META_STATE.chapterPath==='threshold'){
     prepareThresholdChapter2({preserveThreads:false});
     return;
@@ -1182,8 +1311,8 @@ $('#start').addEventListener('click',start);$('#restart').addEventListener('clic
 $('#notify').addEventListener('click',async()=>{try{if(!('Notification'in window))throw 0;const p=await Notification.requestPermission();$('#notify').textContent=p==='granted'?'NOTIFICHE ATTIVE':'NOTIFICHE NON DISPONIBILI'}catch(_){$('#notify').textContent='NOTIFICHE NON DISPONIBILI'}});
 window.addEventListener('error',()=>{});
 // Una partita lasciata a metà viene riavviata in modo pulito. Se esiste il checkpoint del Capitolo II, la Home offre il ritorno a LA SOGLIA.
-try{const old=JSON.parse(localStorage.getItem(KEY));if(old&&old.started&&!old.chapterDone&&!old.ending){localStorage.removeItem(KEY)}}catch(_){localStorage.removeItem(KEY)}
-if((META_STATE.chapterReached||1)>=2&&META_STATE.chapterPath==='threshold'){
+try{const old=JSON.parse(localStorage.getItem(KEY));if(old&&old.chapterDone&&(META_STATE.chapterReached||1)<2&&isAlternatePath(CHAPTER_ONE_PATHS[old.node])){S.chapterReached=2;S.chapterPath=CHAPTER_ONE_PATHS[old.node];saveMeta({chapterReached:2,chapterPath:S.chapterPath})}if(old&&old.started&&!old.chapterDone&&!old.ending){localStorage.removeItem(KEY)}}catch(_){localStorage.removeItem(KEY)}
+if((META_STATE.chapterReached||1)>=2&&(META_STATE.chapterPath==='threshold'||isAlternatePath(META_STATE.chapterPath))){
   const startBtn=$('#start'), restartBtn=$('#restart');
   if(startBtn){startBtn.innerHTML='CONTINUA — CAPITOLO 2 <span>›</span>';startBtn.classList.add('chapter2ContinueHome')}
   if(restartBtn){restartBtn.textContent='RICOMINCIA DAL CAPITOLO 1';restartBtn.classList.remove('hidden')}
