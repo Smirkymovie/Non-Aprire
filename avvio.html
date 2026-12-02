@@ -384,7 +384,7 @@ async function go(id){
   if(!nodeChoices||nodeChoices.length===0)return failSafe('Per qualche secondo non succede nulla. Poi il numero sconosciuto scrive di nuovo.');
   renderChoices(nodeChoices,threadId);
 }
-async function failSafe(text){await add(text,'sys',500,'unknown');await add('Non restare fermo. Vai verso l’ingresso.','them',450,'unknown');renderChoices([{label:'Vado verso l’ingresso.',action:true,next:'entry_final'},{label:'Resto dove sono e ascolto.',action:true,next:'listen_final'}],'unknown')}
+async function failSafe(text){await add(text,'sys',500,'unknown');if(S.chapter2Active&&isAlternatePath(S.chapterPath)){await add('Il segnale è instabile. Torna all’ultima verifica.','them',450,'unknown');renderChoices([C('Riprendo la verifica','a2_'+S.chapterPath+'_investigate',true)],'unknown');return}await add('Non restare fermo. Vai verso l’ingresso.','them',450,'unknown');renderChoices([{label:'Vado verso l’ingresso.',action:true,next:'entry_final'},{label:'Resto dove sono e ascolto.',action:true,next:'listen_final'}],'unknown')}
 function contextualDeadline(){
   const n=S.node;
   if(S.chapter2Active&&isAlternatePath(S.chapterPath))return ALTERNATE_ARCS[S.chapterPath].deadline;
@@ -1205,7 +1205,7 @@ async function playAlternateTransition(path){
 }
 function alternateChoice(label,next,mutate){return {...C(label,next,true),run:async()=>{mutate(alternateState());save();return go(next)}}}
 function buildAlternateNodes(path,a){
-  const p='a2_'+path+'_', c=(label,next)=>C(label,p+next,true), r=(label,next,fn)=>alternateChoice(label,p+next,fn), d=(label,death,rule)=>D(label,death,true,rule);
+  const p='a2_'+path+'_', c=(label,next)=>({...C(label,p+next,true),...(path==='wall'&&next==='observe'?{thresholdAudioCount:3}:path==='wall'&&next==='risk'?{thresholdAudioCount:4}:{})}), r=(label,next,fn)=>alternateChoice(label,p+next,fn), d=(label,death,rule)=>D(label,death,true,rule);
   const m=(text,who='sys',delay=650)=>M(text,who,delay), st=alternateState;
   const addEvidence=()=>{if(a.media)unlockMedia(a.media);if(path==='wall')pushAudioMessage('unknown','wall_four_knocks',{src:thresholdKnocks(4),title:'Quattro colpi — parete',kind:'audio registrato',mediaType:'audio',durationLabel:'00:04'},'me')};
   const finishChoices=()=>{
