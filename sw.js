@@ -1,4 +1,4 @@
-const CACHE='non-aprire-react-ts-ui37-v6';
+const CACHE='non-aprire-react-ts-ui39-threshold';
 const STATIC_ASSETS=[
   './','./index.html','./avvio.html','./engine.browser.js','./style.css','./style.css?v=ui38-recovery','./manifest.webmanifest','./icon.svg',
   './bg-home.jpg','./bg-chat.jpg','./bg-chapter.jpg','./scene-window.jpg',
