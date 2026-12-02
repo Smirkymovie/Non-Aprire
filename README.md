@@ -19,7 +19,9 @@ I file pronti da pubblicare vengono creati nella cartella `dist/`.
 
 ## GitHub Pages
 
-La configurazione Vite usa `base: './'`, quindi il build resta compatibile con un repository pubblicato in una sottocartella come `/Non-Aprire/`.
+Il sito pubblico usa GitHub Pages dalla radice di `main`. I file `index.html` ed `engine.browser.js` sono generati dai sorgenti React/TypeScript per funzionare direttamente nel browser, anche senza compilazione sul server. Dopo modifiche a `App.tsx` o `engine.ts`, eseguire `npm run build:pages` e includere i due file generati nel commit. La UI pubblica mantiene gli stessi elementi statici e lo stesso motore; la build Vite e lo sviluppo locale continuano a usare React.
+
+La configurazione Vite usa `base: './'` per una pubblicazione alternativa della cartella `dist/`.
 
 La conversione mantiene gli stessi ID DOM, le stesse chiavi `localStorage`, gli asset, la galleria, il Capitolo 1, `CAPITOLO II — LA SOGLIA`, i checkpoint e le morti della UI37.
 
@@ -35,6 +37,6 @@ Controlla i profili obbediente, scettico, esplorativo e secondo tentativo, oltre
 
 ### Struttura
 
-- `src/App.tsx` — interfaccia React
-- `src/game/engine.ts` — motore narrativo TypeScript compatibile con la logica UI37
-- `public/` — immagini, audio, CSS, manifest e service worker
+- `App.tsx` — interfaccia React
+- `engine.ts` — motore narrativo TypeScript compatibile con la logica UI37
+- Radice — immagini, audio, CSS, manifest e service worker
