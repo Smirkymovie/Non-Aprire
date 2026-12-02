@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "audit:story": "node scripts/audit-story.mjs"
+    "audit:story": "node audit-story.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

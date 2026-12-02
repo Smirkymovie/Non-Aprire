@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { initGame } from './game/engine';
+import { initGame } from './engine';
 
 export default function App() {
   useEffect(() => {

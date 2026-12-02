@@ -17,5 +17,5 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src"]
+  "include": ["main.tsx", "App.tsx", "engine.ts", "vite-env.d.ts"]
 }

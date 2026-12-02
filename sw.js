@@ -1,4 +1,4 @@
-const CACHE='non-aprire-react-ts-ui37-v2';
+const CACHE='non-aprire-react-ts-ui37-v3';
 const STATIC_ASSETS=[
   './','./index.html','./style.css','./manifest.webmanifest','./icon.svg',
   './bg-home.jpg','./bg-chat.jpg','./bg-chapter.jpg','./scene-window.jpg',

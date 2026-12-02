@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-const source = readFileSync(new URL('../src/game/engine.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('./engine.ts', import.meta.url), 'utf8');
 const chapterTwo = source.slice(source.indexOf('/* CAPITOLO II — LA SOGLIA */'), source.indexOf('\n};\nasync function deliverFirstMessage'));
 const checks = [
   ['obbediente', ['t2_entry_observe','t2_bath_open_error','t2_serious_open','t2_prepare_cross']],
