@@ -20,4 +20,8 @@ const required = [...engine.matchAll(/\$\('#([A-Za-z][\w-]*)'\)/g)].map(m => m[1
 if (new Set(ids).size !== ids.length || required.some(id => !ids.includes(id))) throw new Error('Missing or duplicated UI ids');
 write('index.html', html);
 write('engine.browser.js', browser);
+// Rebuild the standalone recovery entry using the same game code.
+const recoveryTemplate = read('scripts/recovery-bootstrap.html');
+if (/<\/script/i.test(browser)) throw new Error('Unsafe inline script');
+write('avvio.html', html.replace('./style.css','./style.css?v=ui38-recovery').replace('<script type="module" src="./engine.browser.js"></script>', () => recoveryTemplate.replace('/* ENGINE_BROWSER */', () => browser)));
 console.log('Pages build generated with ' + ids.length + ' unique UI ids.');
