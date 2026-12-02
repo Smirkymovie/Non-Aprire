@@ -169,7 +169,7 @@ function openMedia(item){
   mediaViewer.classList.remove('hidden')
 }
 function closeMediaViewer(){mediaViewer.classList.add('hidden');mediaAudio.pause();mediaAudio.removeAttribute('src');mediaFull.removeAttribute('src');mediaTitle.textContent='';mediaMeta.textContent=''}
-function renderChoiceDOM(list){choices.replaceChildren();if(!list||S.ending||S.chapterDone)return;for(const c of list){const b=document.createElement('button');b.type='button';b.className='choice '+(c.action?'action':'');b.textContent=c.label;b.addEventListener('click',()=>pick(c),{once:true});choices.appendChild(b)}}
+function renderChoiceDOM(list){choices.replaceChildren();if(!list||S.ending||S.chapterDone)return;for(const c of list){const b=document.createElement('button');b.type='button';b.className='choice '+(c.action?'action':'');b.textContent=c.label;b.addEventListener('click',()=>{if(c.thresholdAudioCount)thresholdListen(c.thresholdAudioCount);pick(c)},{once:true});choices.appendChild(b)}}
 function renderThread(id){const t=S.threads[id];if(!t)return;chat.replaceChildren();for(const m of t.messages)chat.appendChild(messageEl(m));applyThreadIdentity(t);renderChoiceDOM(choiceState[id]||[]);scrollBottom()}
 function openHub(){S.activeThread=null;chatScreen.classList.add('hidden');galleryScreen.classList.add('hidden');mediaViewer.classList.add('hidden');hubScreen.classList.remove('hidden');renderHub();save()}
 function openThread(id){const t=S.threads[id];if(!t)return;S.activeThread=id;t.unread=0;hubScreen.classList.add('hidden');galleryScreen.classList.add('hidden');mediaViewer.classList.add('hidden');chatScreen.classList.remove('hidden');renderThread(id);save();if(id==='unknown'&&!S.storyBegun&&!S.ending&&!S.chapterDone){S.storyBegun=true;save();setTimeout(()=>go('intro'),260)}}
@@ -709,7 +709,7 @@ t2_multi:{msgs:[
   C('“Cosa ricordi esattamente?”','t2_deep_dialog'),
   C('Segno le porte senza aprirle.','t2_mark_doors',true),
   C('Apro la porta della cucina per controllare.','t2_kitchen_test',true),
-  ...(!thresholdState().recordingHandled?[C('Registro i colpi prima di scegliere una porta.','t2_audio_record',true)]:[]),
+  ...(!thresholdState().recordingHandled?[{...C('Registro i colpi prima di scegliere una porta.','t2_audio_record',true),thresholdAudioCount:3}]:[]),
   C('Seguo il messaggio della chat glitchata.','t2_follow_anomaly',true)
 ]},
 t2_audio_record:{msgs:[
@@ -719,9 +719,9 @@ t2_audio_record:{msgs:[
   M('Riascolti: il quarto colpo arriva dall’altoparlante un istante prima degli altri tre.','sys',850),
   M('Io ne sento solo tre.','them',600),
   M('CREDO che il telefono stia registrando un’altra posizione.','them',650)
-],effect:async()=>{tMut(x=>{x.recordingHandled=true});thresholdListen(3)},choices:[
+],effect:async()=>{tMut(x=>{x.recordingHandled=true})},choices:[
   R('Salvo la registrazione e fotografo le porte.','t2_mark_doors',x=>{x.audioEvidence=true;x.recordingSaved=true;x.independent=true;thresholdSaveRecording()},true),
-  R('La riascolto mentre controllo la cucina.','t2_kitchen_test',x=>{x.audioEvidence=true;x.recordingReplayed=true;x.sceptic=true;thresholdListen(4);thresholdSaveRecording()},true),
+  {...R('La riascolto mentre controllo la cucina.','t2_kitchen_test',x=>{x.audioEvidence=true;x.recordingReplayed=true;x.sceptic=true;thresholdSaveRecording()},true),thresholdAudioCount:4},
   R('La elimino: potrebbe attirare i colpi.','t2_orientation_test',x=>{x.recordingDeleted=true;x.trust-=1},true)
 ]},
 t2_deep_dialog:{msgs:[
@@ -902,9 +902,9 @@ t2_last_verification:{msgs:[
   M('Non basta che io ricordi una cosa. Serve un’altra prova indipendente.','them',650),
   M('La fotografia, il suono e il telaio non appartengono più necessariamente alla stessa casa.','sys',750)
 ],choices:[
-  R('Confronto la foto con il telaio, senza toccarlo.','t2_verified_photo',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.marked=true;x.noneClue=true;x.thresholdPressure=thresholdPressure()+1},true),
-  R('Riascolto i colpi e confronto il suono con la fessura.','t2_verified_audio',x=>{x.verificationUsed=true;x.audioEvidence=true;x.physicalEvidence=true;x.directionClue=true;x.thresholdPressure=thresholdPressure()+2;thresholdListen(4)},true),
-  R('Spingo solo il telefono oltre l’ombra, restando dalla mia parte.','t2_verified_phone',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.loopClue=true;x.thresholdPressure=thresholdPressure()+3},true),
+  R('Confronto la foto con il telaio, senza toccarlo.','t2_verified_photo',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.marked=true;x.noneClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+1},true),
+  {...R('Riascolto i colpi e confronto il suono con la fessura.','t2_verified_audio',x=>{x.verificationUsed=true;x.audioEvidence=true;x.physicalEvidence=true;x.directionClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+2},true),thresholdAudioCount:4},
+  R('Spingo solo il telefono oltre l’ombra, restando dalla mia parte.','t2_verified_phone',x=>{x.verificationUsed=true;x.visualEvidence=true;x.physicalEvidence=true;x.loopClue=true;x.stabilized=false;x.thresholdPressure=thresholdPressure()+3},true),
   D('Mi fido del ricordo e attraverso senza verificare.','Il corridoio risponde con due serie di passi. Una è la tua. L’altra comincia nel punto in cui il tuo corpo smette di esistere.')
 ]},
 t2_verified_photo:{msgs:[
@@ -916,12 +916,12 @@ t2_verified_photo:{msgs:[
 t2_verified_audio:{msgs:[
   M('Riproduci i quattro colpi. I primi tre sembrano arrivare dalla fessura. Il quarto risuona dietro di te.','sys'),
   M('Il telaio vibra dal lato del corridoio. Suono e materia indicano lo stesso verso.','sys',700),
-  M('Il file continua a riprodursi anche dopo che hai premuto pausa.','sys',750)
+  M('Il file continua a riprodursi anche dopo che hai premuto pausa. L’ombra vibra insieme al telefono. Devi separarli prima di attraversare.','sys',750)
 ],choices:()=>thresholdFinalChoices()},
 t2_verified_phone:{msgs:[
   M('Il telefono scompare dietro l’ombra. Lo riprendi senza attraversarla.','sys'),
   M('È sbloccato. Nel vetro compare il corridoio opposto, mentre il bordo del telaio resta davanti a te.','sys',750),
-  M('La geometria e il riflesso coincidono. Ma sul display compare un’impronta che non è tua.','sys',700)
+  M('La geometria e il riflesso coincidono. Ma sul display compare un’impronta che non è tua. L’ombra si allunga verso il telefono: tienilo fuori dalla sua portata.','sys',700)
 ],choices:()=>thresholdFinalChoices()},
 t2_stabilize:{msgs:[
   M('Appoggi il telefono fuori dall’ombra. La vibrazione rallenta.','sys'),
