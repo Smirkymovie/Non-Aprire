@@ -504,3 +504,6 @@ main{background:#020406 url('./bg-chat.jpg') center/cover no-repeat}
   .audioNoticeInner{animation:audioNoticeRevealReduced 2.25s ease both}
   @keyframes audioNoticeRevealReduced{0%{opacity:0}18%,78%{opacity:1}100%{opacity:0}}
 }
+
+/* Distinct title cards for alternate Chapter II arcs; leave La Soglia door intact. */
+.alternateTransition .thresholdDoor{display:none}.alternateTransition .thresholdDoorFrame{border:0;box-shadow:none;width:min(90vw,540px);height:auto;background:transparent}.alternateTransition .thresholdDoorFrame:before{display:none}.alternateTransition .thresholdVoid{position:relative;inset:auto;display:grid;place-items:center;min-height:160px}.alternateTransition.playing .thresholdTitle{animation-delay:.3s}
