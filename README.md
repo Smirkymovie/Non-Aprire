@@ -25,7 +25,7 @@ La configurazione Vite usa `base: './'` per una pubblicazione alternativa della 
 
 La conversione mantiene gli stessi ID DOM, le stesse chiavi `localStorage`, gli asset, la galleria, il Capitolo 1, `CAPITOLO II — LA SOGLIA`, i checkpoint e le morti della UI37.
 
-La revisione `0.14.38-react-ts` interviene soltanto sul Capitolo 2: memoria della causa di morte tra i loop, prove visive/fisiche/audio da incrociare, registrazione contraddittoria, contaminazioni al ricongiungimento e audit dei quattro profili narrativi. Il Capitolo 1 e la UI restano congelati.
+La revisione `0.15.0-react-ts` completa le cinque prosecuzioni indipendenti del Capitolo 2. Oltre a **La Soglia**, sono giocabili **Il Respiro in Ritardo**, **Un Messaggio Avanti**, **Il Quarto Colpo** e **L’Uscita Riflessa**. Ogni percorso conserva la prova raccolta nel relativo finale del Capitolo 1, include conseguenze progressive, morti deducibili e memoria del secondo tentativo. Il Capitolo 1 e la UI restano congelati.
 
 ## Audit narrativo
 
@@ -33,10 +33,11 @@ La revisione `0.14.38-react-ts` interviene soltanto sul Capitolo 2: memoria dell
 npm run audit:story
 ```
 
-Controlla i profili obbediente, scettico, esplorativo e secondo tentativo, oltre ai vincoli strutturali (cinque finali, countdown da 15 secondi e assenza delle rivelazioni riservate al finale vero nel Capitolo 2).
+Controlla i profili obbediente, scettico, esplorativo e secondo tentativo, oltre ai vincoli strutturali, al countdown da 15 secondi e all’assenza delle rivelazioni riservate al finale vero nel Capitolo 2.
 
 ### Struttura
 
 - `App.tsx` — interfaccia React
 - `engine.ts` — motore narrativo TypeScript compatibile con la logica UI37
 - Radice — immagini, audio, CSS, manifest e service worker
+

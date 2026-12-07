@@ -114,7 +114,7 @@ export default function App() {
         <button id="start">INIZIA <span>›</span></button>
         <button id="notify">ATTIVA NOTIFICHE</button>
         <button id="restart" className="hidden">RICOMINCIA</button>
-        <small id="ovSmall">Horror a bivi • v0.14 · UI 37 · React/TypeScript</small>
+        <small id="ovSmall">Horror a bivi • v0.15 · UI 37 · React/TypeScript</small>
       </div>
 
       <div id="menuPanel" className="menuPanel hidden" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
@@ -127,3 +127,4 @@ export default function App() {
     </>
   );
 }
+

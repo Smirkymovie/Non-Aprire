@@ -1,4 +1,4 @@
-const CACHE='non-aprire-react-ts-ui40-all-arcs';
+const CACHE='non-aprire-react-ts-v0.15.0-all-arcs';
 const STATIC_ASSETS=[
   './','./index.html','./avvio.html','./engine.browser.js','./style.css','./style.css?v=ui38-recovery','./manifest.webmanifest','./icon.svg',
   './bg-home.jpg','./bg-chat.jpg','./bg-chapter.jpg','./scene-window.jpg',
@@ -33,3 +33,4 @@ self.addEventListener('fetch',event=>{
     return response;
   }).catch(()=>caches.match(event.request)));
 });
+
